@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>axios 本地实现 · 浏览器自检（XHR 适配器）</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --line: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --ok: #34d399;
+      --fail: #f87171;
+      --accent: #38bdf8;
+
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 32px 20px 64px;
+    }
+
+    .wrap { max-width: 880px; margin: 0 auto; }
+
+    h1 { font-size: 22px; margin: 0 0 4px; }
+
+    h1 .ver { color: var(--accent); font-weight: 600; }
+
+    p.sub { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+
+    .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+
+    button {
+      background: var(--accent); color: #06283d; border: 0; border-radius: 8px;
+      padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+
+    button:hover { filter: brightness(1.08); }
+
+    button:disabled { opacity: .5; cursor: wait; }
+
+    .summary {
+      font-size: 14px; color: var(--muted);
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 8px; padding: 8px 14px; display: none;
+    }
+
+    .summary b { color: var(--text); }
+
+    ul.tests { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+    li.test {
+      background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+      padding: 10px 14px; font-size: 14px; display: flex; gap: 10px; align-items: baseline;
+    }
+
+    li.test .icon { width: 18px; flex: none; }
+
+    li.test .name { flex: 1; }
+
+    li.test .detail {
+      color: var(--muted); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46%;
+    }
+
+    li.pass .icon { color: var(--ok); }
+
+    li.fail .icon { color: var(--fail); }
+
+    li.fail { border-color: #7f1d1d; }
+
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>axios 本地实现 <span class="ver" id="ver"></span></h1>
+    <p class="sub">
+      浏览器端自检页面（XHR 适配器）。需先运行本地服务器：<code>node test/server.mjs</code>
+      然后访问 <code>/demo.html</code>。
+    </p>
+    <div class="bar">
+      <button id="run">运行全部测试</button>
+      <span class="summary" id="summary"></span>
+    </div>
+    <ul class="tests" id="tests"></ul>
+  </div>
+
+  <script type="module">
+    import axios from './index.js';
+
+    document.getElementById('ver').textContent = 'v' + axios.VERSION;
+
+    const tests = [];
+    const test = (name, fn) => tests.push({name, fn});
+
+    test('GET JSON 自动解析 + AxiosHeaders 响应头', async () => {
+      const res = await axios.get('/api/hello');
+      if (res.data.ok !== true) throw new Error('data.ok 应为 true');
+      if (!res.headers.get('content-type').includes('application/json')) throw new Error('响应头错误');
+      return `status=${res.status}`;
+    });
+
+    test('params：嵌套对象 / 数组 / 空格编码', async () => {
+      const res = await axios.get('/api/echo', {
+        params: {a: 1, b: 'x y', c: [1, 2], d: {e: 'f'}},
+      });
+      const q = res.data.query;
+      if (q !== '?a=1&b=x+y&c[]=1&c[]=2&d[e]=f') throw new Error('query=' + q);
+      return q;
+    });
+
+    test('POST JSON：默认 Content-Type 与请求体', async () => {
+      const res = await axios.post('/api/echo', {hello: 'world'});
+      if (res.data.body.hello !== 'world') throw new Error('请求体错误');
+      if (!res.data.contentType.includes('application/json')) throw new Error('Content-Type 错误');
+      return 'json ok';
+    });
+
+    test('create 实例 + baseURL', async () => {
+      const api = axios.create({baseURL: '/api'});
+      const res = await api.get('/hello');
+      if (res.data.ok !== true) throw new Error('baseURL 未生效');
+      return 'baseURL ok';
+    });
+
+    test('请求拦截器修改配置', async () => {
+      const api = axios.create();
+      api.interceptors.request.use(cfg => {
+        cfg.headers.set('X-Custom', 'from-interceptor');
+        return cfg;
+      });
+      const res = await api.get('/api/echo');
+      if (res.data.customHeader !== 'from-interceptor') throw new Error('拦截器未生效');
+      return 'X-Custom 已发送';
+    });
+
+    test('响应拦截器修改数据', async () => {
+      const api = axios.create();
+      api.interceptors.response.use(res => {
+        res.data.injected = true;
+        return res;
+      });
+      const res = await api.get('/api/hello');
+      if (res.data.injected !== true) throw new Error('拦截器未生效');
+      return 'injected';
+    });
+
+    test('404：错误对象结构（ERR_BAD_REQUEST）', async () => {
+      try {
+        await axios.get('/api/status/404');
+      } catch (err) {
+        if (err.response.status !== 404) throw new Error('status 错误');
+        if (err.code !== 'ERR_BAD_REQUEST') throw new Error('code=' + err.code);
+        if (!axios.isAxiosError(err)) throw new Error('isAxiosError 失败');
+        return 'err.code=' + err.code;
+      }
+      throw new Error('应当 reject');
+    });
+
+    test('超时：ECONNABORTED', async () => {
+      try {
+        await axios.get('/api/slow?ms=600', {timeout: 60});
+      } catch (err) {
+        if (err.code !== 'ECONNABORTED') throw new Error('code=' + err.code);
+        return err.message;
+      }
+      throw new Error('应当超时');
+    });
+
+    test('AbortController 取消：CanceledError', async () => {
+      const c = new AbortController();
+      const p = axios.get('/api/slow?ms=600', {signal: c.signal});
+      setTimeout(() => c.abort(), 30);
+      try {
+        await p;
+      } catch (err) {
+        if (!axios.isCancel(err)) throw new Error('isCancel 失败');
+        if (err.name !== 'CanceledError') throw new Error('name=' + err.name);
+        return 'canceled';
+      }
+      throw new Error('应当被取消');
+    });
+
+    test('CancelToken：source().cancel(reason)', async () => {
+      const source = axios.CancelToken.source();
+      const p = axios.get('/api/slow?ms=600', {cancelToken: source.token});
+      setTimeout(() => source.cancel('operation canceled'), 30);
+      try {
+        await p;
+      } catch (err) {
+        if (err.message !== 'operation canceled') throw new Error(err.message);
+        return err.message;
+      }
+      throw new Error('应当被取消');
+    });
+
+    test('上传进度：onUploadProgress（XHR）', async () => {
+      const events = [];
+      const res = await axios.post('/api/echo', 'x'.repeat(1024 * 512), {
+        headers: {'Content-Type': 'text/plain'},
+        onUploadProgress: e => events.push(e),
+      });
+      if (res.data.body.length !== 1024 * 512) throw new Error('上传长度错误');
+      const withProgress = events.filter(e => e.progress !== undefined);
+      if (withProgress.length < 1) throw new Error('未收到进度事件');
+      const last = events.at(-1);
+      return `事件 ${events.length} 次，最终 loaded=${last.loaded}`;
+    });
+
+    test('下载进度：onDownloadProgress（XHR）', async () => {
+      const events = [];
+      const res = await axios.get('/api/large?chunks=10', {
+        onDownloadProgress: e => events.push(e),
+      });
+      if (typeof res.data !== 'string' || res.data.length !== 10 * 100 * 1024) {
+        throw new Error('下载数据长度错误: ' + res.data.length);
+      }
+      if (events.length < 1) throw new Error('未收到进度事件');
+      const last = events.at(-1);
+      return `事件 ${events.length} 次，progress=${(last.progress * 100).toFixed(0)}%`;
+    });
+
+    test('XSRF：同源 cookie 自动注入请求头（XHR）', async () => {
+      await axios.get('/api/set-cookie');
+      const res = await axios.get('/api/check-xsrf');
+      if (res.data.xsrf !== 'xsrf-demo-token') throw new Error('XSRF 未携带: ' + res.data.xsrf);
+      return 'X-XSRF-TOKEN=' + res.data.xsrf;
+    });
+
+    test('postForm：multipart/form-data', async () => {
+      const fd = new FormData();
+      fd.append('field', 'value');
+      const res = await axios.postForm('/api/echo', fd);
+      if (!res.data.contentType.includes('multipart/form-data')) {
+        throw new Error('Content-Type=' + res.data.contentType);
+      }
+      return 'multipart ok';
+    });
+
+    test('toFormData / formToJSON 往返', async () => {
+      const fd = axios.toFormData({a: 1, b: [2, 3], c: {d: 'e'}});
+      const json = axios.formToJSON(fd);
+      const expect = JSON.stringify({a: '1', b: ['2', '3'], c: {d: 'e'}});
+      if (JSON.stringify(json) !== expect) throw new Error(JSON.stringify(json));
+      return expect;
+    });
+
+    test('all + spread', async () => {
+      return await axios
+        .all([axios.get('/api/echo', {params: {i: 1}}), axios.get('/api/echo', {params: {i: 2}})])
+        .then(
+          axios.spread((a, b) => {
+            if (a.data.query !== '?i=1' || b.data.query !== '?i=2') throw new Error('结果错误');
+            return 'a & b ok';
+          }),
+        );
+    });
+
+    /* ---------------------------------------------------------------- */
+
+    const $tests = document.getElementById('tests');
+    const $summary = document.getElementById('summary');
+    const $btn = document.getElementById('run');
+
+    function render(test) {
+      const li = document.createElement('li');
+      li.className = 'test';
+      li.innerHTML =
+        `<span class="icon">…</span><span class="name">${test.name}</span><span class="detail"></span>`;
+      $tests.appendChild(li);
+      test.el = li;
+      return li;
+    }
+
+    tests.forEach(render);
+
+    $btn.addEventListener('click', async () => {
+      $btn.disabled = true;
+      let pass = 0;
+      for (const t of tests) {
+        t.el.className = 'test';
+        t.el.querySelector('.icon').textContent = '…';
+        t.el.querySelector('.detail').textContent = '';
+        try {
+          const detail = await t.fn();
+          t.el.classList.add('pass');
+          t.el.querySelector('.icon').textContent = '✓';
+          t.el.querySelector('.detail').textContent = detail || '';
+          pass++;
+        } catch (err) {
+          t.el.classList.add('fail');
+          t.el.querySelector('.icon').textContent = '✗';
+          t.el.querySelector('.detail').textContent = err.message;
+        }
+      }
+      $summary.style.display = 'inline';
+      $summary.innerHTML = `<b>${pass}/${tests.length}</b> 通过`;
+      $btn.disabled = false;
+    });
+  </script>
+</body>
+</html>

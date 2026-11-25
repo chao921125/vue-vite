@@ -1,0 +1,33 @@
+{
+  "name": "axios",
+  "version": "1.7.9",
+  "description": "零依赖、功能对齐 axios v1 的 HTTP 客户端（原生 ESM，基于最新 JS API：fetch / AbortSignal / ReadableStream 等）",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./*": "./*"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "demo.html"
+  ],
+  "scripts": {
+    "test": "node test/run-tests.mjs",
+    "demo": "node test/server.mjs"
+  },
+  "keywords": [
+    "axios",
+    "http",
+    "client",
+    "xhr",
+    "fetch",
+    "zero-dependency",
+    "esm"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

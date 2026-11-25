@@ -223,7 +223,7 @@ export default defineConfig(({ command, mode }) => {
           },
         }),
       lqip({
-        mode: "vue"
+        mode: "vue",
       }),
       isBuild && envConfig.VITE_BUILD_GZIP && compression(),
       autoImport({

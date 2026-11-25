@@ -3,7 +3,15 @@
 // ==================== 通用类型 ====================
 
 /** 单据状态 */
-export type DocumentStatus = "draft" | "pending" | "approved" | "rejected" | "closed" | "completed" | "in_progress" | "cancelled";
+export type DocumentStatus =
+  | "draft"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "closed"
+  | "completed"
+  | "in_progress"
+  | "cancelled";
 
 /** 启用/停用状态 */
 export type EnableStatus = "enabled" | "disabled";
@@ -294,7 +302,15 @@ export interface InventoryTransaction {
   productName: string;
   warehouseId: number;
   warehouseName: string;
-  type: "purchase_in" | "sale_out" | "transfer_in" | "transfer_out" | "stock_take_gain" | "stock_take_loss" | "return_in" | "return_out";
+  type:
+    | "purchase_in"
+    | "sale_out"
+    | "transfer_in"
+    | "transfer_out"
+    | "stock_take_gain"
+    | "stock_take_loss"
+    | "return_in"
+    | "return_out";
   typeName: string;
   quantity: number;
   balanceQuantity: number;
